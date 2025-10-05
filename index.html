@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Corrida PIC / COMBINAQUI</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f0f0f0; padding: 20px; }
+    h1, h2 { text-align: center; }
+    .form-container, .ranking { background: white; padding: 20px; border-radius: 15px; margin-bottom: 20px; }
+    select, input, button { padding: 10px; margin: 5px; border-radius: 5px; }
+    button { background: #38a169; color: white; border: none; cursor: pointer; }
+    button:hover { background: #2f855a; }
+    .ranking-item { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .circle { width: 40px; height: 40px; border-radius: 50%; color: white; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size:18px;}
+    .bar { height: 20px; border-radius: 10px; background: gray; position: relative; flex: 1; }
+    .bar-inner { height: 100%; border-radius: 10px; }
+    .bg-red { background: #f56565; }
+    .bg-blue { background: #4299e1; }
+    .bg-green { background: #48bb78; }
+    .bg-yellow { background: #ecc94b; }
+    .bg-pink { background: #ed64a6; }
+    .bg-purple { background: #9f7aea; }
+    .car { font-size: 24px; margin-right: 5px; }
+  </style>
+</head>
+<body>
+
+<h1>🏁 CORRIDA PIC / COMBINAQUI 🏁</h1>
+
+<div class="form-container">
+  <h2>Adicionar Venda</h2>
+  <select id="produto">
+    <option value="PIC">PIC</option>
+    <option value="COMBINAQUI">COMBINAQUI</option>
+  </select>
+  <input type="number" id="valor" placeholder="Valor da venda (R$)" />
+  <select id="carrinho"></select>
+  <button onclick="adicionarVenda()">Adicionar</button>
+</div>
+
+<h2>Ranking da Corrida</h2>
+<div class="ranking" id="ranking"></div>
+
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+<script>
+  // ======= CONFIGURAÇÃO DO FIREBASE =======
+  const firebaseConfig = {
+    apiKey: "COLE_AQUI",
+    authDomain: "COLE_AQUI",
+    databaseURL: "COLE_AQUI",
+    projectId: "COLE_AQUI",
+    storageBucket: "COLE_AQUI",
+    messagingSenderId: "COLE_AQUI",
+    appId: "COLE_AQUI"
+  };
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+
+  const nomesCarrinhos = ["Augusto", "João", "Jean", "Tauan", "Michele", "Lucas"];
+  const coresCarrinhos = ["bg-red", "bg-blue", "bg-green", "bg-yellow", "bg-pink", "bg-purple"];
+
+  const carrinhoSelect = document.getElementById('carrinho');
+  nomesCarrinhos.forEach(nome => {
+    const opt = document.createElement('option');
+    opt.value = nome;
+    opt.textContent = nome;
+    carrinhoSelect.appendChild(opt);
+  });
+
+  function calcularPontos(produto, valor) {
+    if(produto === "PIC") return valor;
+    if(produto === "COMBINAQUI") {
+      if(valor >=16 && valor <=27) return 2;
+      if(valor >=37) return 4;
+      return 0;
+    }
+    return 0;
+  }
+
+  function adicionarVenda() {
+    const produto = document.getElementById('produto').value;
+    const valor = Number(document.getElementById('valor').value);
+    const carrinho = carrinhoSelect.value;
+
+    if(valor <=0) return alert("Digite um valor válido");
+
+    const pontosGanhos = calcularPontos(produto, valor);
+
+    // Atualiza o Firebase
+    const ref = db.ref('pontuacao/' + carrinho);
+    ref.get().then(snapshot => {
+      const dados = snapshot.exists() ? snapshot.val() : { pontos:0, vendas:0 };
+      ref.set({
+        pontos: dados.pontos + pontosGanhos,
+        vendas: dados.vendas + valor
+      });
+      document.getElementById('valor').value = '';
+    });
+  }
+
+  function renderRanking(pontuacao) {
+    const rankingDiv = document.getElementById('ranking');
+    rankingDiv.innerHTML = '';
+
+    const ranking = Object.entries(pontuacao)
+      .sort((a,b)=> b[1].pontos - a[1].pontos); // maior ponto primeiro
+
+    ranking.forEach(([nome, dados], idx)=>{
+      const div = document.createElement('div');
+      div.className = 'ranking-item';
+      div.innerHTML = `
+        <div class="circle ${coresCarrinhos[nomesCarrinhos.indexOf(nome)]}">${idx+1}</div>
+        <div class="car">🚗</div>
+        <div style="flex:1">
+          <div style="display:flex; justify-content:space-between;">
+            <span>${nome}</span>
+            <span>${dados.pontos} pts | R$${dados.vendas}</span>
+          </div>
+          <div class="bar">
+            <div class="bar-inner ${coresCarrinhos[nomesCarrinhos.indexOf(nome)]}" style="width:${dados.pontos*10}px; max-width:100%;"></div>
+          </div>
+        </div>
+      `;
+      rankingDiv.appendChild(div);
+    });
+  }
+
+  // ======= Ouvir alterações no Firebase =======
+  db.ref('pontuacao').on('value', snapshot => {
+    const dados = snapshot.exists() ? snapshot.val() : {};
+    renderRanking(dados);
+  });
+
+  // Inicializa dados caso não existam
+  nomesCarrinhos.forEach(nome => {
+    db.ref('pontuacao/' + nome).get().then(snapshot=>{
+      if(!snapshot.exists()){
+        db.ref('pontuacao/' + nome).set({pontos:0, vendas:0});
+      }
+    });
+  });
+</script>
+
+</body>
+</html>
